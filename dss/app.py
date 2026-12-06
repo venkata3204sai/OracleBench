@@ -15,6 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # lets `streaml
 import pandas as pd
 import streamlit as st
 
+
+import plotly.express as px
+
 from dss import db
 from dss.config import SAMPLE_RESULTS_CSV
 from dss.evaluate import CRITERIA_LABELS, PLACEHOLDER_CRITERIA
@@ -49,6 +52,36 @@ weights = profile_weights(profile)
 #       weights[key] = st.sidebar.slider(label, 0.0, 5.0, float(weights[key]), 0.5, key=f"{profile}-{key}")
 #   Group them (accuracy / errors / speed & cost / trust) with st.sidebar.expander to keep it tidy.
 
+CRITERIA_GROUPS = {
+    "Accuracy": ["accuracy", "precision", "recall", "f1"],
+    "Errors": ["rmse", "mae", "mape", "r2"],
+    "Speed & Cost": ["inference_ms", "data_needed", "compute_cost"],
+    "Trust": [
+        "overfit_gap",
+        "robustness_drop",
+        "outlier_ratio",
+        "interpretability",
+        "ease_of_implementation"
+    ]
+}
+
+for group, criteria in CRITERIA_GROUPS.items():
+
+    with st.sidebar.expander(group, expanded=True):
+
+        for key in criteria:
+
+            label = CRITERIA_LABELS[key]
+
+            weights[key] = st.slider(
+                label,
+                min_value=0.0,
+                max_value=5.0,
+                value=float(weights[key]),
+                step=0.5,
+                key=f"{profile}-{key}"
+            )
+
 # ---- Decision ------------------------------------------------------------
 raw = to_wide(results)
 ranking = rank_models(results, weights)
@@ -64,9 +97,52 @@ col1, col2 = st.columns([1, 2])
 with col1:
     st.markdown("**Ranking**")
     st.dataframe(ranking, hide_index=True)
+
+
+# ---- Weighted score bar chart ----
+
+st.subheader("Model score comparison")
+
+chart_data = ranking.copy()
+
+chart_data["Model type"] = chart_data["model_name"].apply(
+    lambda name: "Recommended" if name == rec.model_name else "Other models"
+)
+
+fig = px.bar(
+    chart_data,
+    x="model_name",
+    y="score",
+    color="Model type",
+    color_discrete_map={
+        "Recommended": "#BB3C0D",
+        "Other models": "#9CA3AF"
+    },
+    
+    text="score",
+    title="Weighted scores of ML models",
+    hover_data=["rank"]
+)
+
+fig.update_layout(
+    xaxis_title="Machine Learning Models",
+    yaxis_title="Weighted Score",
+    yaxis_range=[0, 1],
+    showlegend=True
+)
+
+fig.update_traces(
+    texttemplate="%{text:.3f}",
+    textposition="outside"
+)
+
+st.plotly_chart(fig, width="stretch")
+
 with col2:
     st.markdown("**Raw values on the 16 criteria**")
     st.dataframe(raw.rename(columns=CRITERIA_LABELS).T)
+
+
 
 # TODO (Sai):
 #   1. Bar chart of the weighted scores (plotly.express.bar), recommended model highlighted.
