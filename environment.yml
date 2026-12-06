@@ -1,0 +1,10 @@
+# Conda setup:  conda env create -f environment.yml   then   conda activate oraclebench
+# Libraries come from requirements.txt, so venv and conda users get the same versions.
+name: oraclebench
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -r requirements.txt

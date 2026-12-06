@@ -16,15 +16,27 @@ data/raw/btcusdt_1m.csv ─► features ─► 4 models ─► 16 criteria ─�
 
 ## Setup (once)
 
-Needs Python 3.11+ and git.
+Needs git and either conda (Anaconda/Miniconda) or Python 3.11+.
 
 ```bash
 git clone <repo-url>
 cd OracleBench
+```
+
+**With conda** (recommended):
+```bash
+conda env create -f environment.yml
+conda activate oraclebench
+```
+
+**Or with a plain virtual environment:**
+```bash
 python -m venv .venv
 # Windows:  .venv\Scripts\activate        macOS/Linux:  source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+Activate the environment every time you open a new terminal to work on the project.
 
 ## Run
 
