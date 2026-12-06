@@ -1,0 +1,65 @@
+model_name,criterion,value
+Linear Regression,accuracy,0.508
+Linear Regression,rmse,0.142
+Linear Regression,mae,0.095
+Linear Regression,mape,0.095
+Linear Regression,r2,0.001
+Linear Regression,precision,0.51
+Linear Regression,recall,0.55
+Linear Regression,f1,0.529
+Linear Regression,inference_ms,0.4
+Linear Regression,overfit_gap,0.002
+Linear Regression,robustness_drop,0.004
+Linear Regression,outlier_ratio,3.1
+Linear Regression,data_needed,0.1
+Linear Regression,interpretability,5
+Linear Regression,compute_cost,0.2
+Linear Regression,ease_of_implementation,5
+Random Forest,accuracy,0.521
+Random Forest,rmse,0.145
+Random Forest,mae,0.097
+Random Forest,mape,0.097
+Random Forest,r2,-0.03
+Random Forest,precision,0.525
+Random Forest,recall,0.49
+Random Forest,f1,0.507
+Random Forest,inference_ms,45.0
+Random Forest,overfit_gap,0.06
+Random Forest,robustness_drop,0.012
+Random Forest,outlier_ratio,3.4
+Random Forest,data_needed,0.5
+Random Forest,interpretability,3
+Random Forest,compute_cost,95.0
+Random Forest,ease_of_implementation,4
+XGBoost,accuracy,0.527
+XGBoost,rmse,0.141
+XGBoost,mae,0.094
+XGBoost,mape,0.094
+XGBoost,r2,0.012
+XGBoost,precision,0.53
+XGBoost,recall,0.52
+XGBoost,f1,0.525
+XGBoost,inference_ms,6.0
+XGBoost,overfit_gap,0.03
+XGBoost,robustness_drop,0.009
+XGBoost,outlier_ratio,3.3
+XGBoost,data_needed,0.6
+XGBoost,interpretability,2
+XGBoost,compute_cost,12.0
+XGBoost,ease_of_implementation,3
+LightGBM,accuracy,0.529
+LightGBM,rmse,0.14
+LightGBM,mae,0.094
+LightGBM,mape,0.094
+LightGBM,r2,0.018
+LightGBM,precision,0.532
+LightGBM,recall,0.53
+LightGBM,f1,0.531
+LightGBM,inference_ms,3.5
+LightGBM,overfit_gap,0.025
+LightGBM,robustness_drop,0.01
+LightGBM,outlier_ratio,3.25
+LightGBM,data_needed,0.6
+LightGBM,interpretability,2
+LightGBM,compute_cost,6.0
+LightGBM,ease_of_implementation,3
