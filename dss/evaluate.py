@@ -54,7 +54,7 @@ CRITERIA_LABELS = {c[0]: c[1] for c in CRITERIA}
 HIGHER_IS_BETTER = {c[0]: c[2] for c in CRITERIA}
 
 # TODO (Chandra): remove each key once it is really measured.
-PLACEHOLDER_CRITERIA = {"robustness_drop", "outlier_ratio", "data_needed", "compute_cost"}
+PLACEHOLDER_CRITERIA = {"robustness_drop", "data_needed", "compute_cost"}
 
 
 def evaluate_model(
@@ -103,7 +103,10 @@ def evaluate_model(
     #    to NaN then fill them (e.g. forward-fill); accuracy(clean) - accuracy(noisy). Use a fixed random seed.
     results["robustness_drop"] = 0.0
     # 12 outlier_ratio: MAE on the 5% of test rows with the biggest |y| divided by MAE on the rest.
-    results["outlier_ratio"] = 1.0
+    err = np.abs(y - pred)
+    cutoff = np.quantile(np.abs(y), 0.95)
+    big = np.abs(y) >= cutoff
+    results["outlier_ratio"] = float(err[big].mean() / max(err[~big].mean(), 1e-12))
     # 13 data_needed: refit a copy of the model (sklearn.base.clone) on the last 10/25/50/100% of the
     #    training data; smallest share whose test accuracy reaches 95% of the full-data accuracy.
     results["data_needed"] = 1.0

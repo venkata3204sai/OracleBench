@@ -2,6 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.dummy import DummyRegressor
 from sklearn.tree import DecisionTreeRegressor
 
 from dss.evaluate import PLACEHOLDER_CRITERIA, evaluate_model
@@ -32,3 +33,29 @@ def test_overfit_gap_is_test_rmse_minus_train_rmse(memoriser_results):
     # Train RMSE is 0 for a memoriser, so the gap equals the test RMSE.
     assert memoriser_results["overfit_gap"] > 0
     assert memoriser_results["overfit_gap"] == pytest.approx(memoriser_results["rmse"])
+
+
+# ---- 12 outlier_ratio --------------------------------------------------------
+def _always_zero_results(y_test: np.ndarray) -> dict[str, float]:
+    """Evaluate a model that always predicts 0% change, so its error on each row is simply |y|."""
+    n = len(y_test)
+    X = pd.DataFrame({"x": np.arange(n, dtype=float)})
+    model = DummyRegressor(strategy="constant", constant=0.0).fit(X, np.zeros(n))
+    trained = TrainedModel(name="Linear Regression", estimator=model)
+    return evaluate_model(trained, X, pd.Series(np.zeros(n)), X, pd.Series(y_test), pd.Series(np.full(n, 50_000.0)))
+
+
+def test_outlier_ratio_is_measured():
+    assert "outlier_ratio" not in PLACEHOLDER_CRITERIA
+
+
+def test_outlier_ratio_compares_big_moves_to_normal_moves():
+    # 95 normal minutes (move 0.1%) and 5 big moves (2%). Error = |y|, so ratio = 2.0 / 0.1 = 20.
+    y = np.array([0.1, -0.1] * 47 + [0.1] + [2.0, -2.0, 2.0, -2.0, 2.0])
+    assert _always_zero_results(y)["outlier_ratio"] == pytest.approx(20.0)
+
+
+def test_outlier_ratio_is_finite_when_normal_error_is_zero():
+    # Normal rows are predicted perfectly (y = 0 there): ratio must not become infinity.
+    y = np.array([0.0] * 95 + [2.0] * 5)
+    assert np.isfinite(_always_zero_results(y)["outlier_ratio"])

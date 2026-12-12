@@ -25,6 +25,28 @@ The gap can be slightly negative when the test period is calmer (easier to predi
 period. This does not mean the model "underfits"; it shows that the gap also depends on market conditions
 in the two periods, which is a limitation of using one chronological split.
 
+### 12. Error on big moves (`outlier_ratio`)
+
+| How measured | Unit | Better |
+|---|---|---|
+| MAE on the 5% of test rows with the largest actual move divided by MAE on the other 95% | ratio (no unit) | lower |
+
+Most 15-minute Bitcoin moves are small, but a few are large (news, liquidations, sudden spikes). These are
+the moments where a wrong prediction costs a trader the most. The criterion asks whether a model stays
+reliable during such moves or breaks down. The "big move" rows are the 5% of the test set with the largest
+absolute actual change (|y| at or above the 95th percentile). A ratio of 1 would mean the model is as
+accurate on big moves as on normal ones; a ratio of 10 means its error is ten times larger when the market
+moves sharply.
+
+MAE (not RMSE) is used here because RMSE squares the errors and would exaggerate the big-move side even
+more; MAE keeps the ratio easy to read ("x times larger error"). Because the outlier rows are defined by the
+actual move and not by the prediction, every model is judged on exactly the same rows, so the comparison
+is fair. If a model had zero error on the normal rows, a very small number replaces the zero so that the
+ratio stays finite.
+
+Note: almost every model will have a ratio well above 1, because large moves are by nature harder to
+predict. What matters for the decision is how the four models compare with each other.
+
 ---
 
 ## 9. Decision method
