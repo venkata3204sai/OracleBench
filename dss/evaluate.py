@@ -18,6 +18,7 @@ import time
 
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.metrics import (
     f1_score,
     mean_absolute_error,
@@ -55,7 +56,7 @@ CRITERIA_LABELS = {c[0]: c[1] for c in CRITERIA}
 HIGHER_IS_BETTER = {c[0]: c[2] for c in CRITERIA}
 
 # TODO (Chandra): remove each key once it is really measured.
-PLACEHOLDER_CRITERIA = {"data_needed", "compute_cost"}
+PLACEHOLDER_CRITERIA = {"compute_cost"}
 
 
 def evaluate_model(
@@ -114,10 +115,21 @@ def evaluate_model(
     err = np.abs(y - pred)
     cutoff = np.quantile(np.abs(y), 0.95)
     big = np.abs(y) >= cutoff
-    results["outlier_ratio"] = float(err[big].mean() / max(err[~big].mean(), 1e-12))
+    if big.all() or not big.any():
+        results["outlier_ratio"] = 1.0  # all moves the same size: nothing to compare
+    else:
+        results["outlier_ratio"] = float(err[big].mean() / max(err[~big].mean(), 1e-12))
     # 13 data_needed: refit a copy of the model (sklearn.base.clone) on the last 10/25/50/100% of the
     #    training data; smallest share whose test accuracy reaches 95% of the full-data accuracy.
+    full_acc = results["accuracy"]
     results["data_needed"] = 1.0
+    for share in [0.10, 0.25, 0.50]:
+        n = int(len(X_train) * share)
+        small_model = clone(model).fit(X_train.iloc[-n:], y_train.iloc[-n:])
+        acc = float(np.mean(actual_up == (small_model.predict(X_test) > 0)))
+        if acc >= 0.95 * full_acc:
+            results["data_needed"] = share
+            break
     # 15 compute_cost: e.g. trained.train_time_s plus peak memory (tracemalloc) during a refit; decide
     #    how to combine them into one number and explain it in the report. Currently: training time only.
     results["compute_cost"] = float(trained.train_time_s)

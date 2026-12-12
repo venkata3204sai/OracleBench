@@ -70,6 +70,29 @@ ratio stays finite.
 Note: almost every model will have a ratio well above 1, because large moves are by nature harder to
 predict. What matters for the decision is how the four models compare with each other.
 
+### 13. Share of training data needed (`data_needed`)
+
+| How measured | Unit | Better |
+|---|---|---|
+| Smallest share of the training data (0.10, 0.25, 0.50 or 1.0) on which a fresh copy of the model reaches at least 95% of the full model's test direction accuracy | share of training rows | lower |
+
+Some models learn useful patterns from a short history; others need a lot of data before they perform
+well. A model that needs less data is more practical: it can be used for coins with a short trading
+history and it can be retrained quickly when market behaviour changes. This is a simplified learning
+curve.
+
+A fresh, untrained copy of the model with the same settings (`sklearn.base.clone`) is trained on the
+most recent 10% of the training rows and tested on the normal test set. If its direction accuracy is at
+least 95% of the accuracy of the model trained on all training data, the criterion is 0.10. If not, 25% and
+then 50% are tried in the same way; if none is good enough, the value is 1.0. The most recent rows are used
+because recent market behaviour is closest to the test period, which is what a user with limited data
+would also do. The 95% threshold accepts a small loss of accuracy in exchange for much less data;
+requiring exactly equal accuracy would be too strict, because accuracy varies a little from fit to fit.
+
+Limitation: only four sizes are tried, so the criterion is coarse (two models can both score 0.25 while one
+of them actually needs 15% and the other 25%). Trying more sizes would make the pipeline slower, because
+every size means one more training run per model.
+
 ---
 
 ## 9. Decision method

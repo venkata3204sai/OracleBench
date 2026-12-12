@@ -2,6 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
@@ -62,6 +63,12 @@ def test_outlier_ratio_is_finite_when_normal_error_is_zero():
     assert np.isfinite(_always_zero_results(y)["outlier_ratio"])
 
 
+def test_outlier_ratio_is_1_when_all_moves_are_the_same_size():
+    # Every row is at the cut-off, so there are no "normal" rows to compare with.
+    y = np.full(100, 0.5)
+    assert _always_zero_results(y)["outlier_ratio"] == pytest.approx(1.0)
+
+
 # ---- 11 robustness_drop ------------------------------------------------------
 def _sensitive_model_inputs():
     """y = x exactly, so a linear model is perfect on clean data; noise near x = 0 flips the direction."""
@@ -97,3 +104,43 @@ def test_robustness_does_not_change_the_callers_test_data():
     X_test_before = args[3].copy()
     evaluate_model(*args)
     pd.testing.assert_frame_equal(args[3], X_test_before)
+
+
+# ---- 13 data_needed ----------------------------------------------------------
+class NeedsRows(BaseEstimator, RegressorMixin):
+    """Toy model that is only right ("up") when trained on at least `min_rows` rows; otherwise it says "down"."""
+
+    def __init__(self, min_rows=0):
+        self.min_rows = min_rows
+
+    def fit(self, X, y):
+        self.n_rows_ = len(X)
+        return self
+
+    def predict(self, X):
+        return np.full(len(X), 1.0 if self.n_rows_ >= self.min_rows else -1.0)
+
+
+def _data_needed(min_rows: int) -> float:
+    n_train, n_test = 1000, 50
+    X_train = pd.DataFrame({"x": np.zeros(n_train)})
+    X_test = pd.DataFrame({"x": np.zeros(n_test)})
+    model = NeedsRows(min_rows=min_rows).fit(X_train, None)
+    trained = TrainedModel(name="Linear Regression", estimator=model)
+    y_test = pd.Series(np.full(n_test, 0.5))  # price always goes up
+    return evaluate_model(trained, X_train, pd.Series(np.zeros(n_train)), X_test, y_test,
+                          pd.Series(np.full(n_test, 50_000.0)))["data_needed"]
+
+
+def test_data_needed_is_measured():
+    assert "data_needed" not in PLACEHOLDER_CRITERIA
+
+
+@pytest.mark.parametrize("min_rows, expected", [(0, 0.10), (200, 0.25), (500, 0.50), (1000, 1.0)])
+def test_data_needed_is_smallest_share_that_is_good_enough(min_rows, expected):
+    # Out of 1000 training rows: 10% = 100, 25% = 250, 50% = 500, 100% = 1000.
+    assert _data_needed(min_rows) == pytest.approx(expected)
+
+
+def test_data_needed_easy_problem_needs_little_data():
+    assert evaluate_model(*_sensitive_model_inputs())["data_needed"] == pytest.approx(0.10)
