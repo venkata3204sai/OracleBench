@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
 
 from dss.evaluate import PLACEHOLDER_CRITERIA, evaluate_model
@@ -59,3 +60,40 @@ def test_outlier_ratio_is_finite_when_normal_error_is_zero():
     # Normal rows are predicted perfectly (y = 0 there): ratio must not become infinity.
     y = np.array([0.0] * 95 + [2.0] * 5)
     assert np.isfinite(_always_zero_results(y)["outlier_ratio"])
+
+
+# ---- 11 robustness_drop ------------------------------------------------------
+def _sensitive_model_inputs():
+    """y = x exactly, so a linear model is perfect on clean data; noise near x = 0 flips the direction."""
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=500)
+    X = pd.DataFrame({"x": x})
+    model = LinearRegression().fit(X, x)
+    trained = TrainedModel(name="Linear Regression", estimator=model)
+    return trained, X, pd.Series(x), X.copy(), pd.Series(x), pd.Series(np.full(500, 50_000.0))
+
+
+def test_robustness_drop_is_measured():
+    assert "robustness_drop" not in PLACEHOLDER_CRITERIA
+
+
+def test_robustness_drop_is_zero_for_a_model_that_ignores_its_inputs():
+    y = np.array([0.1, -0.2, 0.3, -0.4] * 25)
+    assert _always_zero_results(y)["robustness_drop"] == pytest.approx(0.0)
+
+
+def test_robustness_drop_is_positive_for_a_model_that_relies_on_its_inputs():
+    assert evaluate_model(*_sensitive_model_inputs())["robustness_drop"] > 0
+
+
+def test_robustness_drop_is_repeatable():
+    # Fixed random seed: the same model and data must always give the same number.
+    assert evaluate_model(*_sensitive_model_inputs())["robustness_drop"] == \
+        evaluate_model(*_sensitive_model_inputs())["robustness_drop"]
+
+
+def test_robustness_does_not_change_the_callers_test_data():
+    args = _sensitive_model_inputs()
+    X_test_before = args[3].copy()
+    evaluate_model(*args)
+    pd.testing.assert_frame_equal(args[3], X_test_before)

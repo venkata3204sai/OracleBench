@@ -25,6 +25,29 @@ The gap can be slightly negative when the test period is calmer (easier to predi
 period. This does not mean the model "underfits"; it shows that the gap also depends on market conditions
 in the two periods, which is a limitation of using one chronological split.
 
+### 11. Robustness to noisy and missing data (`robustness_drop`)
+
+| How measured | Unit | Better |
+|---|---|---|
+| Direction accuracy on the clean test set minus direction accuracy on a deliberately disturbed copy | share (0–1), e.g. 0.03 = 3 percentage points | lower |
+
+Live market data is never perfect: feeds lag, values can be slightly wrong and minutes can be missing. A
+model that is useful in practice should give almost the same answers when its input is slightly
+disturbed. To test this, a copy of the test features is disturbed in two ways:
+
+1. **Noise:** every value gets random Gaussian noise with a standard deviation of 5% of that feature's own
+   standard deviation, so each feature is disturbed in proportion to its usual spread.
+2. **Missing values:** 5% of all values are removed at random and filled with the previous minute's value
+   (forward-fill), the way a live system would handle a gap.
+
+The model predicts on the disturbed copy, and the drop in direction accuracy compared with the clean test
+set is the criterion. Direction accuracy is used because it is what a trader acts on (up or down). A fixed
+random seed (42, shared by the whole project) makes the disturbance identical on every run and for every
+model, so the comparison is fair and the results are reproducible. The original test data is not changed.
+
+A drop can be slightly negative by chance (the noise happens to turn a few wrong predictions into right
+ones); this means the model is robust, not that noise helps it.
+
 ### 12. Error on big moves (`outlier_ratio`)
 
 | How measured | Unit | Better |

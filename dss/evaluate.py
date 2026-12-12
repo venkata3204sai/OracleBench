@@ -29,6 +29,7 @@ from sklearn.metrics import (
 
 from dss.knowledge_base import EXPERT_SCORES
 from dss.models import TrainedModel
+from dss.config import RANDOM_SEED
 
 # key, label shown in the app, higher_is_better
 CRITERIA = [
@@ -54,7 +55,7 @@ CRITERIA_LABELS = {c[0]: c[1] for c in CRITERIA}
 HIGHER_IS_BETTER = {c[0]: c[2] for c in CRITERIA}
 
 # TODO (Chandra): remove each key once it is really measured.
-PLACEHOLDER_CRITERIA = {"robustness_drop", "data_needed", "compute_cost"}
+PLACEHOLDER_CRITERIA = {"data_needed", "compute_cost"}
 
 
 def evaluate_model(
@@ -101,7 +102,14 @@ def evaluate_model(
     results["overfit_gap"] = results["rmse"] - train_rmse
     # 11 robustness_drop: copy X_test, add Gaussian noise (5% of each column's std) and set 5% of values
     #    to NaN then fill them (e.g. forward-fill); accuracy(clean) - accuracy(noisy). Use a fixed random seed.
-    results["robustness_drop"] = 0.0
+    rng = np.random.default_rng(RANDOM_SEED)
+    X_noisy = X_test.copy()
+    X_noisy = X_noisy + rng.normal(0, 1, size=X_noisy.shape) * (0.05 * X_test.std().values)
+    holes = rng.random(X_noisy.shape) < 0.05
+    X_noisy = X_noisy.mask(holes).ffill().bfill()
+    pred_noisy = np.asarray(model.predict(X_noisy))
+    acc_noisy = float(np.mean(actual_up == (pred_noisy > 0)))
+    results["robustness_drop"] = results["accuracy"] - acc_noisy
     # 12 outlier_ratio: MAE on the 5% of test rows with the biggest |y| divided by MAE on the rest.
     err = np.abs(y - pred)
     cutoff = np.quantile(np.abs(y), 0.95)
