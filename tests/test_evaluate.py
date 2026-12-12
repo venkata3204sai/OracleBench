@@ -144,3 +144,28 @@ def test_data_needed_is_smallest_share_that_is_good_enough(min_rows, expected):
 
 def test_data_needed_easy_problem_needs_little_data():
     assert evaluate_model(*_sensitive_model_inputs())["data_needed"] == pytest.approx(0.10)
+
+
+# ---- 15 compute_cost ---------------------------------------------------------
+def _cost(train_time_s: float, n_train: int) -> float:
+    rng = np.random.default_rng(2)
+    X_train = pd.DataFrame(rng.normal(size=(n_train, 5)))
+    y_train = pd.Series(rng.normal(size=n_train))
+    X_test = pd.DataFrame(rng.normal(size=(100, 5)))
+    model = LinearRegression().fit(X_train, y_train)
+    trained = TrainedModel(name="Linear Regression", estimator=model, train_time_s=train_time_s)
+    return evaluate_model(trained, X_train, y_train, X_test, pd.Series(rng.normal(size=100)),
+                          pd.Series(np.full(100, 50_000.0)))["compute_cost"]
+
+
+def test_compute_cost_is_measured():
+    assert "compute_cost" not in PLACEHOLDER_CRITERIA
+
+
+def test_compute_cost_grows_with_training_time():
+    assert _cost(train_time_s=2.0, n_train=2000) > _cost(train_time_s=1.0, n_train=2000)
+
+
+def test_compute_cost_grows_with_memory():
+    # Same training time, but 20x more data means a bigger peak memory during training.
+    assert _cost(train_time_s=1.0, n_train=40_000) > _cost(train_time_s=1.0, n_train=2000)

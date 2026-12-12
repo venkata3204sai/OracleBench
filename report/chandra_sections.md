@@ -6,8 +6,31 @@ Sections 8, 9 and 11 of `OUTLINE.md`. Filled in step by step as each part of the
 
 ## 8. Evaluation criteria
 
-*Full table of all 16 criteria to be completed once criteria 11–13 and 15 are implemented. Notes per
-criterion so far:*
+Each model is measured on 16 criteria in four groups: prediction quality (1–8), speed and cost (9, 15),
+reliability (10–13) and practical use (14, 16). All measurements use the same chronological test set (the
+last 20% of the period). The target is the % change of the price 15 minutes ahead; "direction" means
+whether that change is positive (up) or not.
+
+| # | Criterion (key) | How measured | Unit | Better |
+|---|---|---|---|---|
+| 1 | Direction accuracy (`accuracy`) | Share of test rows where the predicted direction (up/down) is right | share 0–1 | higher |
+| 2 | RMSE (`rmse`) | Root mean squared error of the predicted % change | percentage points | lower |
+| 3 | MAE (`mae`) | Mean absolute error of the predicted % change | percentage points | lower |
+| 4 | MAPE (`mape`) | Mean absolute % error of the predicted price (rebuilt from the % change) | % | lower |
+| 5 | R² (`r2`) | Share of the variance of the % change explained by the model | – (≤ 1) | higher |
+| 6 | Precision (`precision`) | Of the "up" predictions, the share that really went up | share 0–1 | higher |
+| 7 | Recall (`recall`) | Of the real "up" moves, the share predicted as up | share 0–1 | higher |
+| 8 | F1-score (`f1`) | Harmonic mean of precision and recall | share 0–1 | higher |
+| 9 | Inference time (`inference_ms`) | Time to predict, per 1,000 rows | ms | lower |
+| 10 | Overfitting risk (`overfit_gap`) | Test RMSE minus training RMSE | percentage points | lower |
+| 11 | Robustness (`robustness_drop`) | Accuracy on clean test data minus accuracy on a copy with 5% noise and 5% missing values | share 0–1 | lower |
+| 12 | Error on big moves (`outlier_ratio`) | MAE on the 5% largest actual moves divided by MAE on the rest | ratio | lower |
+| 13 | Data needed (`data_needed`) | Smallest share of training data (0.10/0.25/0.50/1.0) reaching 95% of full accuracy | share | lower |
+| 14 | Interpretability (`interpretability`) | Expert score from the knowledge base | 1–5 | higher |
+| 15 | Computational cost (`compute_cost`) | Training time × peak training memory | MB·s | lower |
+| 16 | Ease of implementation (`ease_of_implementation`) | Expert score from the knowledge base | 1–5 | higher |
+
+Notes on the criteria that needed design decisions:
 
 ### 10. Overfitting risk (`overfit_gap`)
 
@@ -92,6 +115,36 @@ requiring exactly equal accuracy would be too strict, because accuracy varies a 
 Limitation: only four sizes are tried, so the criterion is coarse (two models can both score 0.25 while one
 of them actually needs 15% and the other 25%). Trying more sizes would make the pipeline slower, because
 every size means one more training run per model.
+
+### 15. Computational cost (`compute_cost`)
+
+| How measured | Unit | Better |
+|---|---|---|
+| Training time × peak memory used while training | MB·s (megabyte-seconds) | lower |
+
+Training a model uses two resources: time and memory. Both matter to a user who has to retrain models
+regularly or run them on limited hardware. Time is the duration of the model's final training run
+(measured by the model base). Peak memory is measured with Python's `tracemalloc` while a fresh copy of
+the model (`clone`) is trained on the same training data. The time of this second run is not used,
+because memory tracing slows Python down and would make the time unfair.
+
+Time and memory have different units, so they cannot simply be added. Three ways of combining them were
+considered:
+
+1. **Product, time × memory (chosen).** This is how cloud providers bill computing (for example AWS
+   Lambda charges per GB-second), so the number has a real meaning: the "amount of computer" a model
+   occupies. It needs no arbitrary constants.
+2. **Weighted sum with an exchange rate** (e.g. 100 MB counts as 1 second). Rejected because the exchange
+   rate would be an arbitrary choice that cannot be justified.
+3. **Normalising time and memory separately and averaging them.** Not possible inside the evaluation
+   engine, because each model is evaluated on its own and normalising needs the values of all models.
+
+Limitation: `tracemalloc` only sees memory allocated through Python (including NumPy and scikit-learn).
+Libraries that allocate memory directly in C++ (parts of XGBoost and LightGBM) are partly invisible to it,
+so their memory, and therefore their cost, may be underestimated. Measuring the memory of the whole
+process would include it, but is much less precise for a short training run.
+
+On the real data, Linear Regression scores 0.15 MB·s (about 0.03 s of training with a peak of about 5 MB).
 
 ---
 

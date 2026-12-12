@@ -1,7 +1,7 @@
 """Evaluation engine: measures every model on the 16 criteria.
 
 OWNER: Chandra Venkata Sai Sarika
-STATUS: STUB. Criteria 1-9, 14 and 16 are real. Criteria 10-13 and 15 are PLACEHOLDERS (fixed numbers).
+STATUS: DONE. All 16 criteria are measured (14 and 16 come from the expert scores in the knowledge base).
 
 CONTRACT (tests/test_contracts.py checks it):
     CRITERIA: the 16 criteria (key, label, higher_is_better). Keys are used in the DB, scoring, rules and app.
@@ -15,6 +15,7 @@ Units: target / predictions are % change 15 min ahead. close_test is the price a
 from __future__ import annotations
 
 import time
+import tracemalloc
 
 import numpy as np
 import pandas as pd
@@ -48,15 +49,15 @@ CRITERIA = [
     ("outlier_ratio", "Error on big moves / normal error", False),
     ("data_needed", "Share of training data needed", False),
     ("interpretability", "Interpretability (expert 1-5)", True),
-    ("compute_cost", "Computational cost", False),
+    ("compute_cost", "Computational cost (MB·s)", False),
     ("ease_of_implementation", "Ease of implementation (expert 1-5)", True),
 ]
 CRITERIA_KEYS = [c[0] for c in CRITERIA]
 CRITERIA_LABELS = {c[0]: c[1] for c in CRITERIA}
 HIGHER_IS_BETTER = {c[0]: c[2] for c in CRITERIA}
 
-# TODO (Chandra): remove each key once it is really measured.
-PLACEHOLDER_CRITERIA = {"compute_cost"}
+# Keys that still return fake numbers (empty: everything is measured). The app warns while it isn't empty.
+PLACEHOLDER_CRITERIA = set()
 
 
 def evaluate_model(
@@ -96,7 +97,7 @@ def evaluate_model(
         "ease_of_implementation": float(EXPERT_SCORES[trained.name]["ease_of_implementation"]),
     }
 
-    # ---- PLACEHOLDERS: TODO (Chandra) ---------------------------------
+    # ---- 10-13, 15: reliability and cost --------------------------------
     # 10 overfit_gap: RMSE on test minus RMSE on train (predict X_train too). Bigger gap = more overfitting.
     pred_train = model.predict(X_train)
     train_rmse = float(np.sqrt(mean_squared_error(y_train, pred_train)))
@@ -130,8 +131,13 @@ def evaluate_model(
         if acc >= 0.95 * full_acc:
             results["data_needed"] = share
             break
-    # 15 compute_cost: e.g. trained.train_time_s plus peak memory (tracemalloc) during a refit; decide
-    #    how to combine them into one number and explain it in the report. Currently: training time only.
-    results["compute_cost"] = float(trained.train_time_s)
+    # 15 compute_cost: training time (s) x peak memory (MB) during a refit = MB-seconds, like cloud
+    #    "GB-second" billing. Time comes from the original fit (tracemalloc slows the refit down).
+    tracemalloc.start()
+    clone(model).fit(X_train, y_train)
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    peak_mb = peak_bytes / 1_000_000
+    results["compute_cost"] = float(trained.train_time_s * peak_mb)
 
     return results
