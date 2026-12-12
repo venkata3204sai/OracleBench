@@ -54,7 +54,7 @@ CRITERIA_LABELS = {c[0]: c[1] for c in CRITERIA}
 HIGHER_IS_BETTER = {c[0]: c[2] for c in CRITERIA}
 
 # TODO (Chandra): remove each key once it is really measured.
-PLACEHOLDER_CRITERIA = {"overfit_gap", "robustness_drop", "outlier_ratio", "data_needed", "compute_cost"}
+PLACEHOLDER_CRITERIA = {"robustness_drop", "outlier_ratio", "data_needed", "compute_cost"}
 
 
 def evaluate_model(
@@ -96,7 +96,9 @@ def evaluate_model(
 
     # ---- PLACEHOLDERS: TODO (Chandra) ---------------------------------
     # 10 overfit_gap: RMSE on test minus RMSE on train (predict X_train too). Bigger gap = more overfitting.
-    results["overfit_gap"] = 0.0
+    pred_train = model.predict(X_train)
+    train_rmse = float(np.sqrt(mean_squared_error(y_train, pred_train)))
+    results["overfit_gap"] = results["rmse"] - train_rmse
     # 11 robustness_drop: copy X_test, add Gaussian noise (5% of each column's std) and set 5% of values
     #    to NaN then fill them (e.g. forward-fill); accuracy(clean) - accuracy(noisy). Use a fixed random seed.
     results["robustness_drop"] = 0.0
