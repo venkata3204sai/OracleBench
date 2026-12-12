@@ -1,7 +1,7 @@
 """Decision method: turn the 16 raw criterion values into one score per model and rank the models.
 
 OWNER: Chandra Venkata Sai Sarika
-STATUS: STUB. normalize() is done. rank_models() IGNORES THE WEIGHTS for now (plain average).
+STATUS: normalize() and rank_models() (weighted sum) done. PROFILES still to tune.
 
 CONTRACT (tests/test_contracts.py checks it):
     to_wide(results_long) -> DataFrame index=model_name, columns=criterion keys, raw values
@@ -54,9 +54,13 @@ def normalize(raw_wide: pd.DataFrame) -> pd.DataFrame:
 
 def rank_models(results_long: pd.DataFrame, weights: dict[str, float]) -> pd.DataFrame:
     norm = normalize(to_wide(results_long))
-    # TODO (Chandra): weighted sum. score = sum(weight_c * norm_c) / sum(weight_c)
-    #   Use weights.get(criterion, DEFAULT_WEIGHT). If all weights are 0, fall back to equal weights.
-    score = norm.mean(axis=1)  # PLACEHOLDER: ignores weights
+    # 1. one weight per criterion (missing ones get DEFAULT_WEIGHT)
+    w = pd.Series({c: weights.get(c, DEFAULT_WEIGHT) for c in norm.columns})
+    # 2. if all weights are 0, use equal weights instead
+    if w.sum() == 0:
+        w[:] = 1
+    # 3. weighted sum, divided by total weight
+    score = norm.mul(w, axis=1).sum(axis=1) / w.sum()
     ranking = (
         pd.DataFrame({"model_name": norm.index, "score": score.values})
         .sort_values("score", ascending=False)
