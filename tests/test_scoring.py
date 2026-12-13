@@ -2,7 +2,8 @@
 import pandas as pd
 import pytest
 
-from dss.scoring import rank_models
+from dss.evaluate import CRITERIA_KEYS
+from dss.scoring import PROFILES, rank_models
 
 
 def _long(wide: dict[str, dict[str, float]]) -> pd.DataFrame:
@@ -40,6 +41,14 @@ def test_zero_weight_ignores_criterion():
 def test_all_zero_weights_fall_back_to_equal_weights():
     ranking = rank_models(RESULTS, {"accuracy": 0, "inference_ms": 0})
     assert ranking["score"].tolist() == pytest.approx([0.5, 0.5])
+
+
+@pytest.mark.parametrize("profile", list(PROFILES))
+def test_profiles_use_real_criteria_and_valid_weights(profile):
+    # A typo such as "acuracy" would be silently ignored by rank_models, so catch it here.
+    for criterion, weight in PROFILES[profile].items():
+        assert criterion in CRITERIA_KEYS, f"{profile}: unknown criterion {criterion!r}"
+        assert 0 <= weight <= 5, f"{profile}: weight {weight} for {criterion} is outside 0..5"
 
 
 def test_missing_weight_uses_default():

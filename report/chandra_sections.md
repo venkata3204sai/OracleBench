@@ -205,7 +205,79 @@ score B = (3·0 + 1·1) / 4 = 0.25, so A is recommended because the user values 
 
 ### 9.3 Profiles
 
-*To be written: the three preset weight profiles and the reasoning behind each weight.*
+Setting 16 weights by hand is a lot to ask of a user, so the DSS offers three preset profiles for typical
+users. A profile only sets the starting position of the weight sliders; the user can adjust any weight
+afterwards.
+
+**Design principles.**
+
+1. *Think in groups, not single criteria.* Several criteria measure almost the same thing. Accuracy,
+   precision, recall and F1 all measure whether the up/down direction is right; RMSE, MAE, MAPE and R² all
+   measure how far the predicted change is from the real one. Giving all four of a group a high weight
+   would count the same property four times. Each profile therefore gives one main criterion per group a
+   high weight and the related ones a lower weight. The 16 criteria are grouped as: direction (4), error
+   size (4), speed + cost (2), reliability (overfit_gap, robustness_drop, outlier_ratio, data_needed) and
+   practical use (interpretability, ease_of_implementation).
+2. *Ask what goes wrong for this user.* For every criterion: "if a model is weak here, what does this user
+   lose?" If the answer is "little or nothing", the weight is low or 0.
+3. *Beware of tiny differences that normalisation makes look large.* Min-max normalisation turns the
+   smallest difference between the best and the worst model into the full 0–1 range. Inference time is the
+   clearest case: even the slowest model predicts 1,000 rows in well under a second, while the forecast
+   looks 15 minutes ahead, so speed differences have no practical effect. A high weight on inference time
+   would let a practically irrelevant difference decide the recommendation, so no profile gives it more
+   than 2.
+
+**Balanced.** For a user without strong preferences. "Balanced" is defined as *every group of criteria
+gets the same share (20%)*, not every criterion. With all weights equal, the two groups with four criteria
+(direction and error size) would together decide half of the score, while cost and practical use would
+carry only a quarter. The criteria of the two small groups (inference_ms, compute_cost, interpretability,
+ease_of_implementation) therefore get weight 2 and all others weight 1.
+
+**Day trader (direction + big moves).** Trades several times a day on the up/down signal.
+
+| Criterion | Weight | Reason |
+|---|---|---|
+| accuracy | 5 | The up/down signal is what the trader acts on. |
+| precision | 4 | A wrong "up" leads to a buy that loses money; precision measures how often "up" is right. |
+| f1 | 2 | Overall balance of the up signal; partly repeats accuracy and precision. |
+| recall | 1 | A missed "up" is a missed chance, not a loss, so it matters less than precision. |
+| mae | 2 | How far off the predicted move is affects profit size; MAE is the easiest to read. |
+| rmse, r2 | 1 | Repeat the information in MAE. |
+| mape | 0 | Almost identical to MAE here (the price is rebuilt from the same % change), so it would only double-count. |
+| outlier_ratio | 4 | Big moves are where most money is made or lost. |
+| robustness_drop | 3 | Live market feeds are noisy and sometimes miss minutes. |
+| overfit_gap | 2 | A model that overfits will disappoint in live trading. |
+| data_needed, compute_cost | 2 | The trader retrains often on recent data, so a model that learns from less data and trains cheaply is practical. |
+| inference_ms | 1 | All models are fast enough for a 15-minute forecast (principle 3). |
+| ease_of_implementation | 1 | Not a main concern. |
+| interpretability | 0 | The trader judges the model by its results, not by its explanation. |
+
+Shares per group: direction 39%, reliability 35%, error size 13%, speed + cost 10%, practical 3%.
+The name was changed from "speed + direction" because, following principle 3, speed is deliberately not
+a main factor.
+
+**Analyst (trust + explainability).** Must explain and defend the chosen model to a manager or client.
+
+| Criterion | Weight | Reason |
+|---|---|---|
+| interpretability | 5 | The analyst has to explain why the model predicts what it predicts. |
+| overfit_gap, robustness_drop | 4 | Evidence that the results are real and not luck or memorised noise: the basis for trusting the model. |
+| rmse, r2 | 3 | The standard measures of fit in reports; R² is easy to explain ("share of movement explained"). |
+| outlier_ratio | 3 | The analyst must be able to say how the model behaves in market shocks. |
+| accuracy | 2 | Relevant, but the analyst does not trade on single signals. |
+| ease_of_implementation | 2 | The model must be easy to reproduce and maintain. |
+| precision, recall, f1, mae, mape, data_needed, compute_cost | 1 | Supporting information; they repeat other criteria or are not a main concern. |
+| inference_ms | 0 | The analyst does not trade live, so prediction speed does not matter. |
+
+Shares per group: reliability 36%, error size 24%, practical 21%, direction 15%, speed + cost 3%.
+
+**Effect.** On the sample results the profiles lead to different recommendations: Balanced and Analyst
+recommend Linear Regression (simple, stable, interpretable, cheap), while the Day trader profile recommends
+LightGBM (best direction accuracy and precision). *(Update with the real results in section 11.)*
+
+**Limitation.** The weights are a reasoned judgement, not measured user preferences. They were not
+validated with real traders or analysts; a user study would be the next step. Because the user can
+change every weight, the profiles are only a starting point.
 
 ### 9.4 Sensitivity analysis
 
