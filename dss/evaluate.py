@@ -1,7 +1,7 @@
 """Evaluation engine: measures every model on the 16 criteria.
 
 OWNER: Chandra Venkata Sai Sarika
-STATUS: STUB. Criteria 1-9, 14 and 16 are real. Criteria 10-13 and 15 are PLACEHOLDERS (fixed numbers).
+STATUS: DONE. All 16 criteria are measured (14 and 16 come from the expert scores in the knowledge base).
 
 CONTRACT (tests/test_contracts.py checks it):
     CRITERIA: the 16 criteria (key, label, higher_is_better). Keys are used in the DB, scoring, rules and app.
@@ -15,9 +15,11 @@ Units: target / predictions are % change 15 min ahead. close_test is the price a
 from __future__ import annotations
 
 import time
+import tracemalloc
 
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.metrics import (
     f1_score,
     mean_absolute_error,
@@ -29,6 +31,7 @@ from sklearn.metrics import (
 
 from dss.knowledge_base import EXPERT_SCORES
 from dss.models import TrainedModel
+from dss.config import RANDOM_SEED
 
 # key, label shown in the app, higher_is_better
 CRITERIA = [
@@ -46,15 +49,15 @@ CRITERIA = [
     ("outlier_ratio", "Error on big moves / normal error", False),
     ("data_needed", "Share of training data needed", False),
     ("interpretability", "Interpretability (expert 1-5)", True),
-    ("compute_cost", "Computational cost", False),
+    ("compute_cost", "Computational cost (MB·s)", False),
     ("ease_of_implementation", "Ease of implementation (expert 1-5)", True),
 ]
 CRITERIA_KEYS = [c[0] for c in CRITERIA]
 CRITERIA_LABELS = {c[0]: c[1] for c in CRITERIA}
 HIGHER_IS_BETTER = {c[0]: c[2] for c in CRITERIA}
 
-# TODO (Chandra): remove each key once it is really measured.
-PLACEHOLDER_CRITERIA = {"overfit_gap", "robustness_drop", "outlier_ratio", "data_needed", "compute_cost"}
+# Keys that still return fake numbers (empty: everything is measured). The app warns while it isn't empty.
+PLACEHOLDER_CRITERIA = set()
 
 
 def evaluate_model(
@@ -94,19 +97,47 @@ def evaluate_model(
         "ease_of_implementation": float(EXPERT_SCORES[trained.name]["ease_of_implementation"]),
     }
 
-    # ---- PLACEHOLDERS: TODO (Chandra) ---------------------------------
+    # ---- 10-13, 15: reliability and cost --------------------------------
     # 10 overfit_gap: RMSE on test minus RMSE on train (predict X_train too). Bigger gap = more overfitting.
-    results["overfit_gap"] = 0.0
+    pred_train = model.predict(X_train)
+    train_rmse = float(np.sqrt(mean_squared_error(y_train, pred_train)))
+    results["overfit_gap"] = results["rmse"] - train_rmse
     # 11 robustness_drop: copy X_test, add Gaussian noise (5% of each column's std) and set 5% of values
     #    to NaN then fill them (e.g. forward-fill); accuracy(clean) - accuracy(noisy). Use a fixed random seed.
-    results["robustness_drop"] = 0.0
+    rng = np.random.default_rng(RANDOM_SEED)
+    X_noisy = X_test.copy()
+    X_noisy = X_noisy + rng.normal(0, 1, size=X_noisy.shape) * (0.05 * X_test.std().values)
+    holes = rng.random(X_noisy.shape) < 0.05
+    X_noisy = X_noisy.mask(holes).ffill().bfill()
+    pred_noisy = np.asarray(model.predict(X_noisy))
+    acc_noisy = float(np.mean(actual_up == (pred_noisy > 0)))
+    results["robustness_drop"] = results["accuracy"] - acc_noisy
     # 12 outlier_ratio: MAE on the 5% of test rows with the biggest |y| divided by MAE on the rest.
-    results["outlier_ratio"] = 1.0
+    err = np.abs(y - pred)
+    cutoff = np.quantile(np.abs(y), 0.95)
+    big = np.abs(y) >= cutoff
+    if big.all() or not big.any():
+        results["outlier_ratio"] = 1.0  # all moves the same size: nothing to compare
+    else:
+        results["outlier_ratio"] = float(err[big].mean() / max(err[~big].mean(), 1e-12))
     # 13 data_needed: refit a copy of the model (sklearn.base.clone) on the last 10/25/50/100% of the
     #    training data; smallest share whose test accuracy reaches 95% of the full-data accuracy.
+    full_acc = results["accuracy"]
     results["data_needed"] = 1.0
-    # 15 compute_cost: e.g. trained.train_time_s plus peak memory (tracemalloc) during a refit; decide
-    #    how to combine them into one number and explain it in the report. Currently: training time only.
-    results["compute_cost"] = float(trained.train_time_s)
+    for share in [0.10, 0.25, 0.50]:
+        n = int(len(X_train) * share)
+        small_model = clone(model).fit(X_train.iloc[-n:], y_train.iloc[-n:])
+        acc = float(np.mean(actual_up == (small_model.predict(X_test) > 0)))
+        if acc >= 0.95 * full_acc:
+            results["data_needed"] = share
+            break
+    # 15 compute_cost: training time (s) x peak memory (MB) during a refit = MB-seconds, like cloud
+    #    "GB-second" billing. Time comes from the original fit (tracemalloc slows the refit down).
+    tracemalloc.start()
+    clone(model).fit(X_train, y_train)
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    peak_mb = peak_bytes / 1_000_000
+    results["compute_cost"] = float(trained.train_time_s * peak_mb)
 
     return results
