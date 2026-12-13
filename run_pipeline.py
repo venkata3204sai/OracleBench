@@ -12,7 +12,9 @@ from __future__ import annotations
 import argparse
 import time
 
+import numpy as np
 import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 from dss import db
 from dss.config import PRICE_COL, RAW_CSV, TARGET_COL, TIMESTAMP_COL
@@ -20,6 +22,20 @@ from dss.data_loader import download_raw, load_raw_csv
 from dss.evaluate import CRITERIA_KEYS, PLACEHOLDER_CRITERIA, evaluate_model
 from dss.features import build_features, clean_prices, feature_columns
 from dss.models import chronological_split, train_models
+
+
+def naive_baseline_metrics(y_test: pd.Series, close_test: pd.Series) -> dict[str, float]:
+    """Evaluate a naive 'no change' (0%) prediction for comparison with trained models."""
+    y = np.asarray(y_test, dtype=float)
+    pred = np.zeros_like(y)
+    close = np.asarray(close_test, dtype=float)
+    actual_price = close * (1 + y / 100)
+    return {
+        "accuracy": float(np.mean((y > 0) == (pred > 0))),
+        "rmse": float(np.sqrt(mean_squared_error(y, pred))),
+        "mae": float(mean_absolute_error(y, pred)),
+        "mape": float(np.mean(np.abs(close - actual_price) / actual_price) * 100),
+    }
 
 
 def main(download: bool = False) -> None:
@@ -61,7 +77,11 @@ def main(download: bool = False) -> None:
             "predicted": model.estimator.predict(test[cols]),
         }))
         print(f"    {name:<18} accuracy={scores['accuracy']:.3f}  rmse={scores['rmse']:.4f}  "
-              f"train={model.train_time_s:.1f}s")
+              f"mae={scores['mae']:.4f}  train={model.train_time_s:.1f}s")
+
+    baseline = naive_baseline_metrics(test[TARGET_COL], test[PRICE_COL])
+    print(f"    {'Naive (0% change)':<18} accuracy={baseline['accuracy']:.3f}  rmse={baseline['rmse']:.4f}  "
+          f"mae={baseline['mae']:.4f}  mape={baseline['mape']:.4f}%")
 
     db.replace_evaluation(pd.DataFrame(results))
     db.replace_predictions(pd.concat(predictions, ignore_index=True))
