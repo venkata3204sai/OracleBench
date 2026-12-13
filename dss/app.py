@@ -17,6 +17,7 @@ import streamlit as st
 
 
 import plotly.express as px
+import plotly.graph_objects as go
 
 from dss import db
 from dss.config import SAMPLE_RESULTS_CSV
@@ -137,6 +138,84 @@ fig.update_traces(
 )
 
 st.plotly_chart(fig, width="stretch")
+
+
+
+
+
+# ---- Normalized heatmap ----
+from dss.scoring import (
+    PROFILES,
+    profile_weights,
+    rank_models,
+    to_wide,
+    normalize
+)
+
+st.subheader("Model performance across criteria")
+
+normalized = normalize(raw)
+
+fig_heatmap = px.imshow(
+    normalized,
+    text_auto=".2f",
+    aspect="auto",
+    color_continuous_scale="RdYlGn",
+    zmin=0,
+    zmax=1,
+    labels={
+        "x": "Evaluation Criteria",
+        "y": "Machine Learning Models",
+        "color": "Normalized Score"
+    },
+    title="Normalized Model Performance"
+)
+
+st.plotly_chart(fig_heatmap, width='stretch')
+
+
+# ---- Radar chart: top 3 models ----
+
+st.subheader("Top models comparison")
+
+# Select the top 3 models from the ranking
+top_models = ranking["model_name"].head(3).tolist()
+
+# Create an empty radar chart
+fig_radar = go.Figure()
+
+# Get the human-readable criterion names
+criteria_names = [
+    CRITERIA_LABELS[key]
+    for key in normalized.columns
+]
+
+# Add one radar trace for each model
+for model in top_models:
+
+    fig_radar.add_trace(
+        go.Scatterpolar(
+            r=normalized.loc[model].tolist(),
+            theta=criteria_names,
+            fill="toself",
+            name=model
+        )
+    )
+
+# Configure the radar chart
+fig_radar.update_layout(
+    title="Normalized performance of top 3 models",
+    polar=dict(
+        radialaxis=dict(
+            visible=True,
+            range=[0, 1]
+        )
+    ),
+    showlegend=True
+)
+
+# Display in Streamlit
+st.plotly_chart(fig_radar, width='stretch')
 
 with col2:
     st.markdown("**Raw values on the 16 criteria**")
