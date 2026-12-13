@@ -63,10 +63,11 @@ If you open the app before running the pipeline, it shows **fake sample results*
 | `dss/knowledge_base.py` | Expert scores + if-then rules | Murli | 🟡 stub (1 rule) |
 | `dss/models.py` | The 4 models, split, tuning | Vivall | 🟡 stub (Linear Regression only) |
 | `run_pipeline.py` | Runs the whole back end | Vivall | ✅ done |
-| `dss/evaluate.py` | Measures the 16 criteria | Chandra | 🟡 stub (5 criteria are placeholders) |
-| `dss/scoring.py` | Normalising + weighted sum + profiles | Chandra | 🟡 stub (ignores weights) |
+| `dss/evaluate.py` | Measures the 16 criteria | Chandra | ✅ done (all 16 measured) |
+| `dss/scoring.py` | Normalising + weighted sum + profiles | Chandra | ✅ done (sensitivity check skipped) |
 | `dss/app.py` | Streamlit dashboard | Sai | 🟡 stub (tables only) |
 | `tests/test_contracts.py` | Checks that the parts still fit together | all | ✅ done |
+| `tests/test_evaluate.py`, `tests/test_scoring.py` | Unit tests for the criteria and the decision method | Chandra | ✅ done |
 | `report/` | Report outline, screenshots, figures | Sai (+ all) | 🟡 outline |
 
 Every stub file starts with a **CONTRACT**: the function names, inputs and outputs the other parts rely
