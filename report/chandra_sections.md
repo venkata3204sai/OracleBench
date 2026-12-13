@@ -195,9 +195,10 @@ Design choices:
 
 The weighted sum was chosen because it is simple, transparent and easy to explain to a non-expert user:
 every score can be traced back to "this model is good on criteria you said were important". It is also
-compensatory: a weakness on one criterion can be made up for by strength on others. This is acceptable
-here, and the knowledge-base rules catch cases where one weakness should not be compensated (for example
-a model that overfits heavily).
+compensatory: a weakness on one criterion can be made up for by strength on others. This is a known
+limitation: a model that is clearly weak on one criterion can still be ranked first if it is strong on the
+others. To make such weaknesses visible, the dashboard shows the raw value of every criterion next to the
+ranking, so the user can check the recommended model before relying on it.
 
 **Example.** Two criteria, accuracy with weight 3 and speed with weight 1. Model A is the most accurate
 (norm 1.0) but the slowest (norm 0.0); model B is the opposite. Score A = (3·1 + 1·0) / 4 = 0.75 and
