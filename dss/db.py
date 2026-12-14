@@ -1,7 +1,5 @@
 """SQLite database: the "data management" part of the DSS.
 
-STATUS: DONE (owner for questions: Murli)
-
 Tables
 ------
 PriceData          raw 1-minute candles                 (timestamp, open, high, low, close, volume, source)

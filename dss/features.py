@@ -1,7 +1,4 @@
-
 """Data cleaning + feature engineering.
-
-OWNER: Murli Mohan Sarika
 
 clean_prices(prices):
     - Sort timestamps and remove duplicates.

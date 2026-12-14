@@ -1,8 +1,8 @@
-"""Contract tests: check that every part still fits the others.
+"""Interface tests: check that every part of the pipeline still fits the others.
 
-Run before every pull request:   pytest
-If a test fails after your change, either fix your code or agree the new contract with the group
-(and update the docstring at the top of your file + this test).
+Run:   pytest
+If one fails after a change, either fix the code or update the interface (the docstring at the top
+of the module + this test) on purpose.
 Uses a small synthetic price series, so it runs in seconds without the real data.
 """
 import math

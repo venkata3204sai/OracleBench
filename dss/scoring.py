@@ -1,9 +1,6 @@
 """Decision method: turn the 16 raw criterion values into one score per model and rank the models.
 
-OWNER: Chandra Venkata Sai Sarika
-STATUS: DONE. normalize(), rank_models() (weighted sum) and the 3 PROFILES. Optional: sensitivity().
-
-CONTRACT (tests/test_contracts.py checks it):
+Interface (checked by tests/test_contracts.py):
     to_wide(results_long) -> DataFrame index=model_name, columns=criterion keys, raw values
     normalize(raw_wide)   -> same shape, every value in 0..1, 1 = best (direction already flipped)
     rank_models(results_long, weights) -> DataFrame [model_name, score, rank] sorted best first, score in 0..1
@@ -57,7 +54,7 @@ def to_wide(results_long: pd.DataFrame) -> pd.DataFrame:
 
 
 def normalize(raw_wide: pd.DataFrame) -> pd.DataFrame:
-    """STATUS: DONE. Min-max per criterion; flipped where lower is better; all-equal column -> 1.0 for everyone."""
+    """Min-max per criterion; flipped where lower is better; all-equal column -> 1.0 for everyone."""
     norm = pd.DataFrame(index=raw_wide.index)
     for col in raw_wide.columns:
         values = raw_wide[col].astype(float)
@@ -87,7 +84,3 @@ def rank_models(results_long: pd.DataFrame, weights: dict[str, float]) -> pd.Dat
     ranking["rank"] = range(1, len(ranking) + 1)
     return ranking
 
-
-# TODO (Chandra, if time allows; strong point for the report):
-# def sensitivity(results_long, weights, criterion) -> how far the weight of `criterion` must move before the
-#   recommended model changes. Shows the user how stable the recommendation is.

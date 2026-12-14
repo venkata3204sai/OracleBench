@@ -1,14 +1,13 @@
 """Evaluation engine: measures every model on the 16 criteria.
 
-OWNER: Chandra Venkata Sai Sarika
-STATUS: DONE. All 16 criteria are measured (14 and 16 come from the expert scores in the knowledge base).
+All 16 criteria are measured (14 and 16 come from the expert scores in the knowledge base).
 
-CONTRACT (tests/test_contracts.py checks it):
+Interface (checked by tests/test_contracts.py):
     CRITERIA: the 16 criteria (key, label, higher_is_better). Keys are used in the DB, scoring, rules and app.
     evaluate_model(trained, X_train, y_train, X_test, y_test, close_test) -> dict {criterion key: float}
         - must contain every key in CRITERIA, every value a finite float
-    PLACEHOLDER_CRITERIA: keys that still return fake numbers. The app shows a warning while it isn't empty.
-        Remove a key from this set when you implement it.
+    PLACEHOLDER_CRITERIA: keys that still return placeholder numbers (currently none).
+        The app shows a warning while it isn't empty.
 
 Units: target / predictions are % change 15 min ahead. close_test is the price at time t (to rebuild prices).
 """

@@ -1,9 +1,6 @@
 """Model base: the candidate ML models the DSS compares.
 
-OWNER: Vivall Merugu
-STATUS: DONE. All 4 models with TimeSeriesSplit RandomizedSearchCV tuning.
-
-CONTRACT (tests/test_contracts.py checks it):
+Interface (checked by tests/test_contracts.py):
     chronological_split(df)        -> (train_df, test_df); every test timestamp is after every train timestamp
     get_models()                   -> dict {model name: unfitted estimator}; names must come from config.MODEL_NAMES
     train_models(X_train, y_train) -> dict {model name: TrainedModel}
@@ -66,7 +63,7 @@ class TrainedModel:
 
 
 def chronological_split(df: pd.DataFrame, test_size: float = TEST_SIZE, gap: int = HORIZON_MIN):
-    """STATUS: DONE. Oldest (1 - test_size) of rows = train, newest test_size = test. Never shuffled.
+    """Oldest (1 - test_size) of rows = train, newest test_size = test. Never shuffled.
 
     The last `gap` training rows are dropped: their targets use prices that fall inside the
     test period, which would leak test information into training.

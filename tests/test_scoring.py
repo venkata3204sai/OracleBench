@@ -1,4 +1,4 @@
-"""Unit tests for the decision method (dss/scoring.py). Owner: Chandra."""
+"""Unit tests for the decision method (dss/scoring.py)."""
 import pandas as pd
 import pytest
 

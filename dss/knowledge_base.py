@@ -1,7 +1,4 @@
-
 """Knowledge base: expert scores + if-then rules that adjust/explain recommendations.
-
-OWNER: Murli Mohan Sarika
 
 Expert scores:
     1 = worst, 5 = best.

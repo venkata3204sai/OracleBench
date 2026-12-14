@@ -1,7 +1,5 @@
 """Get BTC/USDT 1-minute candles from Binance's free public archive (no account, no API key).
 
-STATUS: DONE (owner for questions: Murli)
-
 Source: https://data.binance.vision  (monthly zip files, one CSV per month)
 The downloaded data is saved to data/raw/btcusdt_1m.csv and committed to git, so the
 project never depends on the internet after the first download.

@@ -1,4 +1,4 @@
-"""Unit tests for the evaluation criteria (dss/evaluate.py). Owner: Chandra."""
+"""Unit tests for the evaluation criteria (dss/evaluate.py)."""
 import numpy as np
 import pandas as pd
 import pytest

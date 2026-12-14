@@ -1,8 +1,5 @@
 """Runs the whole DSS back end: data -> features -> train -> evaluate -> database.
 
-OWNER: Vivall Merugu
-STATUS: DONE (extend it if you add steps, e.g. tuning output)
-
 Usage:
     python run_pipeline.py              # uses data/raw/btcusdt_1m.csv
     python run_pipeline.py --download   # re-downloads the data from Binance first
