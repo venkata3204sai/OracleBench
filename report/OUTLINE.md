@@ -1,4 +1,4 @@
-﻿# Report outline (final report)
+# Report outline (final report)
 
 Owner of each section in brackets. Put figures and screenshots in `report/figures/`.
 
