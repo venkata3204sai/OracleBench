@@ -13,21 +13,22 @@ data/raw/btcusdt_1m.csv ─► features ─► 4 models ─► 16 criteria ─�
 
 ## Features
 
-- **Data pipeline:** two months of 1-minute BTC/USDT candles from Binance's public archive. Missing
-  minutes are filled on a full 1-minute grid and invalid candles are removed.
-- **12 engineered features** using only past data: lagged returns, moving-average gaps, rolling
-  volatility, RSI(14), volume change and hour of day.
-- **Model base:** four regressors, tuned with `RandomizedSearchCV` and `TimeSeriesSplit` so that
-  validation never trains on the future.
-- **16 evaluation criteria:** direction (accuracy, precision, recall, F1), error size (RMSE, MAE,
-  MAPE, R²), speed and cost (inference time, compute cost), reliability (overfitting gap, robustness to
-  noise, outlier ratio), data needed, and expert scores for interpretability and ease of implementation.
-- **Decision method:** min-max normalisation and a weighted sum, with three preset user profiles
-  (Balanced, Day trader, Analyst) and a slider per criterion.
-- **Knowledge base:** if-then rules (R1–R4) that warn when no model beats a coin flip, favour a faster
-  or more interpretable model when the user asks for it, and flag a large error gap.
-- **Dashboard:** weighted-score bar chart, normalised heatmap, radar chart of the top models, predicted
-  vs actual price, and a plain-language "How does this work?" section.
+- Two months of 1-minute BTC/USDT candles from Binance's public archive, cleaned onto a full 1-minute
+  grid with invalid candles removed.
+- 12 features built only from past data: lagged returns, moving-average gaps, rolling volatility,
+  RSI(14), volume change and hour of day.
+- Four regressors tuned with `RandomizedSearchCV` and `TimeSeriesSplit`, so validation never trains
+  on the future.
+- 16 evaluation criteria: direction (accuracy, precision, recall, F1), error size (RMSE, MAE, MAPE,
+  R²), speed and cost (inference time, compute cost), reliability (overfitting gap, robustness to
+  noise, outlier ratio), data needed, and expert scores for interpretability and ease of
+  implementation.
+- Min-max normalisation and a weighted sum rank the models, starting from one of three user profiles
+  (Balanced, Day trader, Analyst) that the user can adjust with a slider per criterion.
+- Four if-then rules (R1–R4) warn when no model beats a coin flip, pick a faster or more interpretable
+  model when the user asks for it, and flag a large error gap.
+- The dashboard shows a weighted-score bar chart, a normalised heatmap, a radar chart of the top
+  models, predicted vs actual price, and a plain-language "How does this work?" section.
 
 ## Results
 
@@ -110,14 +111,17 @@ and a warning.
 
 ## Key design decisions
 
-- **Target = % change, not price.** Tree models can't predict prices outside the range they were
-  trained on. Also, a "price stays the same" guess already scores R² ≈ 0.999 on raw prices, which
-  hides real differences between models. The app turns the % change back into a price for display.
-- **Chronological split, never shuffled.** Test = last 20% of time. The 15 rows just before the split
-  are dropped, because their targets would use test-period prices.
-- **Direction is the sign of the predicted change.** One regression model per algorithm gives both
-  the error measures (RMSE, MAE, MAPE, R²) and the up/down measures (accuracy, precision, recall, F1).
-- **Data source:** Binance public archive (data.binance.vision): free, no API key, reproducible.
+- The models predict the % change 15 minutes ahead. Tree models can't predict prices outside the
+  range they were trained on, and on raw prices a "price stays the same" guess already scores
+  R² ≈ 0.999, which hides the differences between models. The app turns the % change back into a
+  price for display.
+- The split is chronological and never shuffled: the test set is the last 20% of the period, and the
+  15 rows just before the split are dropped because their targets would use test-period prices.
+- The up/down direction is the sign of the predicted change, so one regression model per algorithm
+  gives both the error measures (RMSE, MAE, MAPE, R²) and the direction measures (accuracy,
+  precision, recall, F1).
+- The data comes from the Binance public archive (data.binance.vision), which is free, needs no API
+  key, and lets anyone download exactly the same files again.
 
 ## Future work
 
