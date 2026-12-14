@@ -1,13 +1,13 @@
 # Report sections: Chandra (draft)
 
-Sections 8, 9 and 11 of `OUTLINE.md`. Filled in step by step as each part of the code is finished.
+Sections 8, 9 and 11 of `OUTLINE.md`.
 
 ---
 
 ## 8. Evaluation criteria
 
-Each model is measured on 16 criteria in four groups: prediction quality (1–8), speed and cost (9, 15),
-reliability (10–13) and practical use (14, 16). All measurements use the same chronological test set (the
+Each model is measured on 16 criteria in five groups: direction (1, 6–8), error size (2–5), speed and cost
+(9, 15), reliability (10–13) and practical use (14, 16). All measurements use the same chronological test set (the
 last 20% of the period). The target is the % change of the price 15 minutes ahead; "direction" means
 whether that change is positive (up) or not.
 
@@ -144,7 +144,9 @@ Libraries that allocate memory directly in C++ (parts of XGBoost and LightGBM) a
 so their memory, and therefore their cost, may be underestimated. Measuring the memory of the whole
 process would include it, but is much less precise for a short training run.
 
-On the real data, Linear Regression scores 0.15 MB·s (about 0.03 s of training with a peak of about 5 MB).
+On the real data, Linear Regression scores 1.08 MB·s and Random Forest is by far the most expensive at
+124 MB·s (3.3 s of training). XGBoost (1.11 MB·s) and LightGBM (2.72 MB·s) look almost as cheap as Linear
+Regression, which is partly the `tracemalloc` limitation above.
 
 ---
 
@@ -272,20 +274,88 @@ a main factor.
 
 Shares per group: reliability 36%, error size 24%, practical 21%, direction 15%, speed + cost 3%.
 
-**Effect.** On the sample results the profiles lead to different recommendations: Balanced and Analyst
-recommend Linear Regression (simple, stable, interpretable, cheap), while the Day trader profile recommends
-LightGBM (best direction accuracy and precision). *(Update with the real results in section 11.)*
+**Effect.** On the real results all three profiles recommend Linear Regression, because it is the best
+model on most criteria (section 11). The profiles still change the rest of the ranking: Balanced and Day
+trader put LightGBM second, while Analyst puts Random Forest second because of its higher interpretability
+score and small overfitting gap.
 
 **Limitation.** The weights are a reasoned judgement, not measured user preferences. They were not
 validated with real traders or analysts; a user study would be the next step. Because the user can
 change every weight, the profiles are only a starting point.
 
-### 9.4 Sensitivity analysis
-
-*Optional, to be written if implemented.*
-
 ---
 
 ## 11. Results
 
-*To be written once the pipeline runs with all four models and all 16 criteria.*
+All results come from one run of `run_pipeline.py` on two months of 1-minute BTC/USDT data
+(September–October 2026). The test set is the last 20% of the period: 17,553 rows, 19–31 October 2026.
+
+### 11.1 Raw values on the 16 criteria
+
+| # | Criterion | Better | Linear Regression | Random Forest | XGBoost | LightGBM |
+|---|---|---|---:|---:|---:|---:|
+| 1 | Direction accuracy | higher | **0.514** | 0.502 | 0.507 | 0.506 |
+| 2 | RMSE (pp) | lower | **0.1807** | 0.1813 | 0.1822 | 0.1818 |
+| 3 | MAE (pp) | lower | **0.1220** | 0.1223 | 0.1224 | 0.1225 |
+| 4 | MAPE (%) | lower | **0.1221** | 0.1223 | 0.1225 | 0.1225 |
+| 5 | R² | higher | **−0.002** | −0.008 | −0.018 | −0.014 |
+| 6 | Precision | higher | **0.495** | 0.484 | 0.489 | 0.487 |
+| 7 | Recall | higher | 0.532 | 0.557 | **0.558** | 0.551 |
+| 8 | F1-score | higher | 0.513 | 0.518 | **0.521** | 0.517 |
+| 9 | Inference time (ms / 1,000 rows) | lower | **0.30** | 5.83 | 1.17 | 1.44 |
+| 10 | Overfitting gap (pp) | lower | **−0.0020** | 0.0007 | 0.0081 | 0.0065 |
+| 11 | Robustness drop | lower | −0.0003 | 0.0001 | 0.0027 | **−0.0023** |
+| 12 | Error on big moves (ratio) | lower | 5.38 | 5.37 | 5.31 | **5.29** |
+| 13 | Data needed (share) | lower | 0.10 | 0.10 | 0.10 | 0.10 |
+| 14 | Interpretability (1–5) | higher | **5** | 3 | 2 | 2 |
+| 15 | Compute cost (MB·s) | lower | **1.08** | 123.97 | 1.11 | 2.72 |
+| 16 | Ease of implementation (1–5) | higher | **5** | 4 | 3 | 3 |
+
+Bold = best of the four. pp = percentage points of the 15-minute % change.
+
+Linear Regression is best on 11 of the 16 criteria and tied on one (data needed). XGBoost is best on
+recall and F1, and LightGBM on robustness and error on big moves.
+
+### 11.2 Ranking per profile
+
+| Rank | Balanced | Day trader | Analyst |
+|---|---|---|---|
+| 1 | Linear Regression (0.830) | Linear Regression (0.736) | Linear Regression (0.801) |
+| 2 | LightGBM (0.447) | LightGBM (0.552) | Random Forest (0.457) |
+| 3 | XGBoost (0.429) | XGBoost (0.489) | LightGBM (0.407) |
+| 4 | Random Forest (0.385) | Random Forest (0.332) | XGBoost (0.244) |
+
+Scores are the weighted sums of section 9.2 (0–1).
+
+### 11.3 Rules fired
+
+| Profile | Rules | Effect |
+|---|---|---|
+| Balanced | R1 | Warning: no model predicts the direction clearly better than a coin flip (52%). |
+| Day trader | R1 | Same warning. |
+| Analyst | R1, R3 | Same warning; R3 confirms Linear Regression for its interpretability (it was already first). |
+
+R2 (speed) does not fire with the preset profiles, because none gives inference time a weight of 4 or
+more. R4 (high RMSE) does not fire, because the recommended model has the lowest RMSE.
+
+### 11.4 Observations
+
+- **The recommendation is stable.** Linear Regression wins for every profile with a clear margin. The
+  winner only changes when the user puts almost all weight on criteria where another model is best: for
+  example, weighting only F1 or recall recommends XGBoost, and weighting only error on big moves recommends
+  LightGBM. Raising F1 and recall to 5 in the Day trader profile narrows the gap (Linear Regression 0.601,
+  XGBoost 0.584) but does not change the winner.
+- **The differences in prediction quality are very small.** Direction accuracy ranges from 0.502 to 0.514
+  and RMSE from 0.1807 to 0.1822. Min-max normalisation stretches these small differences to the full 0–1
+  range (section 9.1), which is why the scores in 11.2 look further apart than the models really are.
+- **No model has real predictive power.** R² is negative for all four models: each predicts the 15-minute
+  change slightly worse than always predicting the average change. A naive "no change" prediction has a
+  direction accuracy of 0.519 and an RMSE of 0.1806, as good as or better than every model (section 6.5).
+  Rule R1 warns the user about this in the dashboard.
+- **Some criteria do not separate the models.** Every model reaches 95% of its full accuracy with only 10%
+  of the training data, so data needed is 0.10 for all four and gets the same normalised value. This fits
+  the previous point: when accuracy is close to a coin flip, more data adds little. The overfitting gap and
+  robustness drop are also tiny for all models (below 0.01), because the conservative settings of the
+  model base keep the trees shallow.
+- **Cost separates the models most clearly.** Random Forest needs about 115 times the compute cost of
+  Linear Regression and is about 20 times slower to predict, without being more accurate.

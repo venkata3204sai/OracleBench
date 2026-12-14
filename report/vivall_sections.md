@@ -1,10 +1,12 @@
-# Section 6: Model Base — Draft & Implementation Notes (Vivall Merugu)
+# Report sections: Vivall (draft)
 
-> Separate file for Vivall's report section and checklist status so shared files (`TASKS.md`, `report/OUTLINE.md`) stay untouched and merge-conflict-free until Dheeraj assembles the final report.
+Section 6 of `OUTLINE.md`.
 
 ---
 
-## 1. Prediction Formulation (`% change` vs. Raw Price)
+## 6. Model base
+
+### 6.1 Prediction Formulation (`% change` vs. Raw Price)
 
 In `dss/config.py`, the prediction horizon is fixed at `HORIZON_MIN = 15` minutes, and the target is defined as the percentage change of the closing price:
 
@@ -16,7 +18,7 @@ Predicting percentage change rather than raw BTC/USDT price solves two problems:
 
 ---
 
-## 2. Chronological Split and Anti-Leakage Measures
+### 6.2 Chronological Split and Anti-Leakage Measures
 
 Time-series financial data cannot be randomly shuffled without leaking future market regimes into training. `chronological_split` (`dss/models.py`) enforces strict temporal ordering:
 
@@ -29,7 +31,7 @@ Time-series financial data cannot be randomly shuffled without leaking future ma
 
 ---
 
-## 3. Candidate Models and Conservative Hyperparameter Settings
+### 6.3 Candidate Models and Conservative Hyperparameter Settings
 
 Four diverse regression families are configured in `get_models()` (`dss/models.py`), all using `RANDOM_SEED = 42`:
 
@@ -44,7 +46,7 @@ Because 1-minute cryptocurrency returns have a very low signal-to-noise ratio, u
 
 ---
 
-## 4. Hyperparameter Tuning & Fair Runtime Accounting
+### 6.4 Hyperparameter Tuning & Fair Runtime Accounting
 
 In `train_models()` (`dss/models.py`):
 - **Cross-validation:** `RandomizedSearchCV` (`n_iter = 8`, `scoring = "neg_root_mean_squared_error"`) uses `cv = TimeSeriesSplit(n_splits=3)` rather than standard k-fold CV so validation folds always occur strictly after their training folds.
@@ -53,7 +55,7 @@ In `train_models()` (`dss/models.py`):
 
 ---
 
-## 5. Naive `"No Change"` (`0%`) Baseline & Pipeline Results
+### 6.5 Naive `"No Change"` (`0%`) Baseline & Pipeline Results
 
 `run_pipeline.py` (`naive_baseline_metrics`) evaluates a naive constant `0%` prediction on the same test set for comparison. Results below are from the full pipeline run with all 12 features from `dss/features.py` (`116s` total runtime, `87,765` feature rows):
 
@@ -68,14 +70,3 @@ In `train_models()` (`dss/models.py`):
 *(Note: With `pred == 0`, `pred > 0` is always `False`, so the naive baseline's `0.519` accuracy reflects the `51.9%` share of non-positive 15-minute moves in the test period.)*
 
 **Interpretation.** No trained model beats the naive baseline: it has the highest direction accuracy (`0.519`) and the lowest RMSE (`0.1806`), and Linear Regression only ties it on MAE (`0.1220` vs `0.1221`). The best trained model, Linear Regression, is within `0.0001` RMSE of the baseline, and the tree ensembles are slightly worse. This is consistent with 1-minute cryptocurrency returns being close to unpredictable from past prices and volume alone. The DSS reports this openly: knowledge-base rule R1 warns the user whenever no model's direction accuracy reaches `0.52`.
-
----
-
-## 6. Vivall's Checklist Summary (`TASKS.md`)
-
-- [x] Added Random Forest, XGBoost, LightGBM to `get_models()` with conservative settings (`dss/models.py`)
-- [x] Added `RandomizedSearchCV` + `TimeSeriesSplit(n_splits=3)`, `N_TUNING_ITER = 8` (`dss/models.py`)
-- [x] Stored effective hyperparameters in `TrainedModel.params` -> `ModelRuns` (`dss/models.py`)
-- [x] Verified full pipeline completes in under ~5 minutes (`116s` observed with all 12 features)
-- [x] Added naive `"no change"` (`0%`) baseline comparison (`run_pipeline.py`)
-- [x] Drafted Model Base report notes (`report/model_base_vivall.md`)
