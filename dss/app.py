@@ -217,6 +217,125 @@ fig_radar.update_layout(
 # Display in Streamlit
 st.plotly_chart(fig_radar, width='stretch')
 
+# ---- Predicted vs Actual Price Chart ----
+
+st.subheader("Predicted vs Actual Bitcoin Price")
+
+# Load prediction records from SQLite
+preds = db.load_predictions()
+
+if preds.empty:
+    st.warning("No prediction data available. Run the pipeline first.")
+
+else:
+    # Select predictions belonging to the recommended model
+    model_preds = preds[
+        preds["model_name"] == rec.model_name
+    ].copy()
+
+    if model_preds.empty:
+        st.warning(
+            f"No predictions found for {rec.model_name}."
+        )
+
+    else:
+        # Keep the last 24 hours of available test predictions
+        last_timestamp = model_preds["timestamp"].max()
+
+        cutoff = last_timestamp - pd.Timedelta(hours=24)
+
+        model_preds = model_preds[
+            model_preds["timestamp"] >= cutoff
+        ].copy()
+
+        # Reconstruct actual and predicted Bitcoin prices
+        model_preds["actual_price"] = (
+            model_preds["close"] *
+            (1 + model_preds["actual"] / 100)
+        )
+
+        model_preds["predicted_price"] = (
+            model_preds["close"] *
+            (1 + model_preds["predicted"] / 100)
+        )
+
+        # Create the line chart
+        fig_price = px.line(
+            model_preds,
+            x="timestamp",
+            y=["actual_price", "predicted_price"],
+            labels={
+                "timestamp": "Time",
+                "value": "Bitcoin Price",
+                "variable": "Price Type"
+            },
+            title=f"Actual vs Predicted Price - {rec.model_name}"
+        )
+
+        fig_price.update_layout(
+            hovermode="x unified",
+            legend_title="Price Type"
+        )
+
+        st.plotly_chart(
+            fig_price,
+            width='stretch'
+        )
+
+# ---- How does this work? ----
+
+st.subheader("How does this work?")
+
+with st.expander("Understand how OracleBench makes recommendations"):
+
+    st.markdown("""
+    ### 1. Model evaluation
+
+    OracleBench evaluates machine learning models using
+    16 different criteria.
+
+    These criteria measure prediction quality, errors,
+    speed, computational cost, reliability and interpretability.
+
+    ### 2. Normalization
+
+    The evaluation results use different measurement scales.
+
+    OracleBench normalizes the criteria to a common scale
+    between 0 and 1.
+
+    A score closer to 1 represents better performance,
+    while a score closer to 0 represents worse performance.
+
+    ### 3. User preferences and weights
+
+    Users can select a predefined profile or customize
+    the importance of individual criteria using sliders.
+
+    Higher weights indicate greater importance.
+
+    ### 4. Model ranking
+
+    The system combines the normalized evaluation results
+    with the selected weights to calculate model scores
+    and rank the models.
+
+    ### 5. Recommendation rules
+
+    The knowledge base applies additional decision rules
+    using the model ranking and evaluation results.
+
+    The final recommendation is displayed at the top
+    of the dashboard.
+
+    ### 6. Predicted vs actual prices
+
+    OracleBench also compares the recommended model's
+    predicted Bitcoin prices with actual prices over
+    the available test period.
+    """)
+
+
 with col2:
     st.markdown("**Raw values on the 16 criteria**")
     st.dataframe(raw.rename(columns=CRITERIA_LABELS).T)
