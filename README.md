@@ -46,6 +46,21 @@ Linear Regression is recommended for all three profiles. No model beats the naiv
 meaningful way, which matches how hard it is to predict 15-minute crypto moves from past prices
 alone. The system says so: rule R1 warns the user whenever no model's direction accuracy reaches 52%.
 
+## Screenshots
+
+The dashboard with the Analyst profile: the recommendation, the rule messages, the ranking and the
+raw values of all 16 criteria.
+
+![Dashboard](docs/images/dashboard.png)
+
+Every model's normalised value on every criterion (green = best of the four, red = worst):
+
+![Heatmap of normalised criteria](docs/images/heatmap.png)
+
+Actual price and the price predicted by the recommended model over the last 24 hours of the test set:
+
+![Predicted vs actual price](docs/images/price.png)
+
 ## Setup
 
 Needs git and either conda (Anaconda/Miniconda) or Python 3.11+.

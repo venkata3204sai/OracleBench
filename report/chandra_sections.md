@@ -321,8 +321,8 @@ recall and F1, and LightGBM on robustness and error on big moves.
 | Rank | Balanced | Day trader | Analyst |
 |---|---|---|---|
 | 1 | Linear Regression (0.830) | Linear Regression (0.736) | Linear Regression (0.801) |
-| 2 | LightGBM (0.447) | LightGBM (0.552) | Random Forest (0.457) |
-| 3 | XGBoost (0.429) | XGBoost (0.489) | LightGBM (0.407) |
+| 2 | LightGBM (0.457) | LightGBM (0.555) | Random Forest (0.457) |
+| 3 | XGBoost (0.430) | XGBoost (0.490) | LightGBM (0.407) |
 | 4 | Random Forest (0.385) | Random Forest (0.332) | XGBoost (0.244) |
 
 Scores are the weighted sums of section 9.2 (0–1).
