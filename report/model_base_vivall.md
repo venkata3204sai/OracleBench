@@ -1,6 +1,6 @@
 # Section 6: Model Base — Draft & Implementation Notes (Vivall Merugu)
 
-> Separate file for Vivall's report section and checklist status so shared files (`TASKS.md`, `report/OUTLINE.md`) stay untouched and merge-conflict-free until Sai assembles the final report.
+> Separate file for Vivall's report section and checklist status so shared files (`TASKS.md`, `report/OUTLINE.md`) stay untouched and merge-conflict-free until Dheeraj assembles the final report.
 
 ---
 
@@ -22,9 +22,10 @@ Time-series financial data cannot be randomly shuffled without leaking future ma
 
 - **Train / Test ratio:** Oldest 80% for training (`TEST_SIZE = 0.2`), newest 20% for testing.
 - **Boundary gap (`gap = 15` rows):** The final `HORIZON_MIN` (`15`) rows immediately before the split cutoff are removed from the training set because their 15-minute-ahead targets use closing prices inside the test window.
-- **Observed split (current 2-feature run):**
-  - Training: `2026-09-01 00:05:00+00:00` → `2026-10-19 18:45:00+00:00` (`70,241` rows)
-  - Test: `2026-10-19 19:01:00+00:00` → `2026-10-31 23:44:00+00:00` (`17,564` rows)
+- **Observed split (12-feature run):**
+  - Training: `2026-09-01 01:00:00+00:00` → `2026-10-19 18:56:00+00:00` (`70,197` rows)
+  - Test: `2026-10-19 19:12:00+00:00` → `2026-10-31 23:44:00+00:00` (`17,553` rows)
+  - Training now starts at 01:00 rather than 00:05 because the 60-minute features (`ret_60`, `ma_gap_60`, `volatility_60`, `volume_change`) need one hour of history before their first valid value.
 
 ---
 
@@ -52,19 +53,21 @@ In `train_models()` (`dss/models.py`):
 
 ---
 
-## 5. Naive `"No Change"` (`0%`) Baseline & Preliminary Pipeline Results
+## 5. Naive `"No Change"` (`0%`) Baseline & Pipeline Results
 
-`run_pipeline.py` (`naive_baseline_metrics`) evaluates a naive constant `0%` prediction on the same test set for comparison. On the preliminary pipeline run (`35s` total runtime on `87,820` rows, using only the 2 stub features `ret_1` and `ret_5` currently in `dss/features.py`):
+`run_pipeline.py` (`naive_baseline_metrics`) evaluates a naive constant `0%` prediction on the same test set for comparison. Results below are from the full pipeline run with all 12 features from `dss/features.py` (`116s` total runtime, `87,765` feature rows):
 
 | Model | Tuned / Effective Hyperparameters (`ModelRuns`) | Final Fit Time | Direction Accuracy | RMSE (% chg) | MAE (% chg) |
 |---|---|---:|---:|---:|---:|
-| **Linear Regression** | `standard_scaler=True, fit_intercept=True` | `0.15s` | `0.501` | `0.1805` | `0.1220` |
-| **Random Forest** | `n_estimators=100, max_depth=4, min_samples_leaf=25, max_features=0.5` | `0.70s` | `0.511` | `0.1810` | `0.1221` |
-| **XGBoost** | `n_estimators=350, max_depth=4, learning_rate=0.02, subsample=0.8, colsample_bytree=0.8, min_child_weight=10` | `0.72s` | `0.502` | `0.1810` | `0.1222` |
-| **LightGBM** | `n_estimators=150, num_leaves=31, max_depth=4, learning_rate=0.05, min_child_samples=50, subsample=0.7, colsample_bytree=1.0` | `0.16s` | `0.502` | `0.1811` | `0.1222` |
-| **Naive (`0% change`)** | Constant `0.0` prediction | — | `0.519` | `0.1806` | `0.1220` |
+| **Linear Regression** | `standard_scaler=True, fit_intercept=True` | `0.07s` | `0.514` | `0.1807` | `0.1220` |
+| **Random Forest** | `n_estimators=150, max_depth=8, min_samples_leaf=150, max_features="sqrt"` | `3.30s` | `0.502` | `0.1813` | `0.1223` |
+| **XGBoost** | `n_estimators=350, max_depth=4, learning_rate=0.02, subsample=0.8, colsample_bytree=0.8, min_child_weight=10` | `1.88s` | `0.507` | `0.1822` | `0.1224` |
+| **LightGBM** | `n_estimators=150, num_leaves=31, max_depth=4, learning_rate=0.05, min_child_samples=50, subsample=0.7, colsample_bytree=1.0` | `0.37s` | `0.506` | `0.1818` | `0.1225` |
+| **Naive (`0% change`)** | Constant `0.0` prediction | — | `0.519` | `0.1806` | `0.1221` |
 
-*(Note: With `pred == 0`, `pred > 0` is always `False`, so the naive baseline's `0.519` accuracy reflects the `51.9%` share of non-positive 15-minute moves in the test period. Re-run `python run_pipeline.py` and refresh these numbers after Murli adds the remaining features in `dss/features.py`.)*
+*(Note: With `pred == 0`, `pred > 0` is always `False`, so the naive baseline's `0.519` accuracy reflects the `51.9%` share of non-positive 15-minute moves in the test period.)*
+
+**Interpretation.** No trained model beats the naive baseline: it has the highest direction accuracy (`0.519`) and the lowest RMSE (`0.1806`), and Linear Regression only ties it on MAE (`0.1220` vs `0.1221`). The best trained model, Linear Regression, is within `0.0001` RMSE of the baseline, and the tree ensembles are slightly worse. This is consistent with 1-minute cryptocurrency returns being close to unpredictable from past prices and volume alone. The DSS reports this openly: knowledge-base rule R1 warns the user whenever no model's direction accuracy reaches `0.52`.
 
 ---
 
@@ -73,6 +76,6 @@ In `train_models()` (`dss/models.py`):
 - [x] Added Random Forest, XGBoost, LightGBM to `get_models()` with conservative settings (`dss/models.py`)
 - [x] Added `RandomizedSearchCV` + `TimeSeriesSplit(n_splits=3)`, `N_TUNING_ITER = 8` (`dss/models.py`)
 - [x] Stored effective hyperparameters in `TrainedModel.params` -> `ModelRuns` (`dss/models.py`)
-- [x] Verified full pipeline completes in under ~5 minutes (`35s` observed)
+- [x] Verified full pipeline completes in under ~5 minutes (`116s` observed with all 12 features)
 - [x] Added naive `"no change"` (`0%`) baseline comparison (`run_pipeline.py`)
 - [x] Drafted Model Base report notes (`report/model_base_vivall.md`)

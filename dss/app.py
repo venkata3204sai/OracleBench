@@ -48,7 +48,7 @@ elif PLACEHOLDER_CRITERIA:
 st.sidebar.header("Your priorities")
 profile = st.sidebar.radio("Profile", list(PROFILES))
 weights = profile_weights(profile)
-# TODO (Sai): one slider (0-5) per criterion, starting at the profile's weight, e.g.
+# TODO (Dheeraj): one slider (0-5) per criterion, starting at the profile's weight, e.g.
 #   for key, label in CRITERIA_LABELS.items():
 #       weights[key] = st.sidebar.slider(label, 0.0, 5.0, float(weights[key]), 0.5, key=f"{profile}-{key}")
 #   Group them (accuracy / errors / speed & cost / trust) with st.sidebar.expander to keep it tidy.
@@ -342,7 +342,7 @@ with col2:
 
 
 
-# TODO (Sai):
+# TODO (Dheeraj):
 #   1. Bar chart of the weighted scores (plotly.express.bar), recommended model highlighted.
 #   2. Heatmap of normalize(raw) (scoring.normalize): models x criteria, 0..1, so strengths/weaknesses jump out.
 #   3. Radar chart of the top 2-3 models on the normalised criteria (plotly.graph_objects.Scatterpolar).

@@ -150,7 +150,7 @@ def test_rules_return_valid_recommendation(results_long, profile):
 
 
 def test_sample_results_work_with_scoring_and_rules():
-    """The app's fallback file must stay valid (Sai builds the UI on it)."""
+    """The app's fallback file must stay valid (Dheeraj builds the UI on it)."""
     from dss.config import SAMPLE_RESULTS_CSV
     sample = pd.read_csv(SAMPLE_RESULTS_CSV)
     assert set(sample["criterion"]) == set(CRITERIA_KEYS)
